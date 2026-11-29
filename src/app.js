@@ -64,7 +64,7 @@ function hideTip() {
 function scheduleTip(tile, item) {
   hideTip();
   tipTimer = setTimeout(() => {
-    if (drag) return;
+    if (drag || settings.privacyMode) return;
     tipEl.replaceChildren();
     const n = document.createElement('div');
     n.className = 'tip-name';
@@ -249,6 +249,7 @@ function showAppMenu(x, y) {
     { label: '开机自启', checked: s.autoStart, action: () => setSetting('autoStart', !s.autoStart) },
     { label: '最近列表包含文件夹', checked: s.includeFolders, action: () => setSetting('includeFolders', !s.includeFolders) },
     { label: '单列显示（显示更长文件名）', checked: s.singleColumn, action: () => setSetting('singleColumn', !s.singleColumn) },
+    { label: '隐私模式（隐藏文件名）', checked: s.privacyMode, action: () => setSetting('privacyMode', !s.privacyMode) },
   ];
   if (s.ocBuild) {
     items.push('-',
@@ -486,13 +487,35 @@ currentWebview.onDragDropEvent((event) => {
 // ---------------------------------------------------------------------------
 // 初始化
 // ---------------------------------------------------------------------------
+const EYE_ON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.4 18.4 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a2.8 2.8 0 1 1-3.96-3.96"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+
 async function loadSettings() {
   settings = await invoke('get_settings');
   document.body.classList.remove('opacity-low', 'opacity-medium', 'opacity-high');
   document.body.classList.add(`opacity-${settings.opacity || 'medium'}`);
   document.body.classList.toggle('single-column', !!settings.singleColumn);
+  document.body.classList.toggle('privacy-mode', !!settings.privacyMode);
+  const pBtn = $('#btn-privacy');
+  if (pBtn) {
+    pBtn.classList.toggle('active', !!settings.privacyMode);
+    pBtn.innerHTML = settings.privacyMode ? EYE_OFF : EYE_ON;
+    pBtn.title = settings.privacyMode ? '退出隐私模式 (Ctrl+H)' : '隐私模式 (Ctrl+H)';
+  }
+  if (settings.privacyMode) hideTip();
   refreshNames();
 }
+const togglePrivacy = () => setSetting('privacyMode', !settings.privacyMode);
+$('#btn-privacy').addEventListener('click', togglePrivacy);
+for (const b of document.querySelectorAll('.privacy-off')) {
+  b.addEventListener('click', () => setSetting('privacyMode', false));
+}
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h') {
+    e.preventDefault();
+    togglePrivacy();
+  }
+});
 for (const body of document.querySelectorAll('.card-body')) {
   body.addEventListener('scroll', hideTip, { passive: true });
 }

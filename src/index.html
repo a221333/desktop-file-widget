@@ -12,6 +12,9 @@
       <header class="card-header" data-tauri-drag-region>
         <h2 data-tauri-drag-region>最近打开的文件</h2>
         <div class="actions">
+          <button class="btn icon" id="btn-privacy" title="隐私模式 (Ctrl+H)" aria-label="隐私模式">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+          </button>
           <button class="btn" id="btn-refresh" title="刷新">刷新</button>
           <button class="btn icon" id="btn-menu" title="设置">⋯</button>
         </div>
@@ -19,6 +22,10 @@
       <div class="card-body">
         <div class="grid" id="recent-list"></div>
         <div class="empty hidden" id="recent-empty">暂无最近打开的文件</div>
+      </div>
+      <div class="privacy-mask">
+        <div class="privacy-label">隐私模式已开启</div>
+        <button class="btn privacy-off">恢复显示</button>
       </div>
       <footer class="hint" data-tauri-drag-region>双击打开 / 右键可收藏置顶 / 取消收藏 / 定位文件</footer>
     </section>
@@ -34,6 +41,10 @@
       <div class="card-body">
         <div class="grid" id="fav-list"></div>
         <div class="dropzone" id="fav-empty">可将文件/文件夹拖放到此处收藏</div>
+      </div>
+      <div class="privacy-mask">
+        <div class="privacy-label">隐私模式已开启</div>
+        <button class="btn privacy-off">恢复显示</button>
       </div>
       <footer class="hint" data-tauri-drag-region>文件可直接拖入此卡片，拖拽可自由排序</footer>
       <div class="drop-overlay" id="drop-overlay">松开鼠标即可收藏</div>

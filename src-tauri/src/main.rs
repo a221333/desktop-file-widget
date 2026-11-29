@@ -56,6 +56,7 @@ struct Config {
     max_recent: usize,
     include_folders: bool,
     single_column: bool,
+    privacy_mode: bool,
     use_one_commander: bool,
     oc_path: Option<String>,
     /// 记录从 OneCommander 打开的文件（OneCommander 不会写入系统“最近”）
@@ -75,6 +76,7 @@ impl Default for Config {
             max_recent: 40,
             include_folders: false,
             single_column: false,
+            privacy_mode: false,
             use_one_commander: IS_OC_BUILD,
             oc_path: None,
             track_one_commander: IS_OC_BUILD,
@@ -378,6 +380,7 @@ struct Settings {
     auto_start: bool,
     include_folders: bool,
     single_column: bool,
+    privacy_mode: bool,
     hidden_count: usize,
     oc_build: bool,
     use_one_commander: bool,
@@ -404,6 +407,7 @@ fn get_settings(app: AppHandle, state: St) -> Settings {
         auto_start: app.autolaunch().is_enabled().unwrap_or(false),
         include_folders: c.include_folders,
         single_column: c.single_column,
+        privacy_mode: c.privacy_mode,
         hidden_count: c.hidden.len(),
         oc_build: IS_OC_BUILD,
         use_one_commander: c.use_one_commander,
@@ -437,6 +441,7 @@ fn set_setting(app: AppHandle, state: St, key: String, value: Value) -> Result<(
             }
             "includeFolders" => c.include_folders = value.as_bool().unwrap_or(false),
             "singleColumn" => c.single_column = value.as_bool().unwrap_or(false),
+            "privacyMode" => c.privacy_mode = value.as_bool().unwrap_or(false),
             "useOneCommander" => c.use_one_commander = value.as_bool().unwrap_or(false),
             "trackOneCommander" => c.track_one_commander = value.as_bool().unwrap_or(false),
             "ocPath" => c.oc_path = value.as_str().filter(|s| !s.is_empty()).map(String::from),
@@ -826,10 +831,11 @@ fn main() {
 
             // 托盘
             let show = MenuItem::with_id(app, "toggle", "显示 / 隐藏", true, None::<&str>)?;
+            let privacy = MenuItem::with_id(app, "privacy", "切换隐私模式", true, None::<&str>)?;
             let reset = MenuItem::with_id(app, "reset", "重置窗口位置", true, None::<&str>)?;
             let quit_i = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
-            let menu = Menu::with_items(app, &[&show, &reset, &sep, &quit_i])?;
+            let menu = Menu::with_items(app, &[&show, &privacy, &reset, &sep, &quit_i])?;
             let title = if IS_OC_BUILD { "桌面文件小组件（OneCommander 版）" } else { "桌面文件小组件" };
             let mut tray = TrayIconBuilder::with_id("main")
                 .tooltip(title)
@@ -837,6 +843,16 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| match ev.id().as_ref() {
                     "toggle" => toggle_window(app),
+                    "privacy" => {
+                        if let Some(s) = app.try_state::<Arc<AppState>>() {
+                            {
+                                let mut c = s.cfg();
+                                c.privacy_mode = !c.privacy_mode;
+                            }
+                            s.mark_dirty();
+                            emit(app, "settings-changed");
+                        }
+                    }
                     "reset" => {
                         if let Some(w) = app.get_webview_window("main") {
                             place_default(&w);

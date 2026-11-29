@@ -248,3 +248,32 @@ body.single-column .grid {
 .tip .tip-name { font-weight: 600; }
 .tip .tip-path { margin-top: 3px; font-size: 11px; color: rgba(255, 255, 255, .68); }
 
+/* 隐私模式 */
+.btn.icon svg { display: block; }
+#btn-privacy.active { background: #2f7cf6; color: #fff; }
+.privacy-mask {
+  display: none;
+  position: absolute;
+  inset: 48px 12px 34px;
+  border-radius: 12px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(235, 240, 250, .35);
+  backdrop-filter: blur(6px);
+}
+.privacy-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sub);
+}
+body.privacy-mode .card-body {
+  filter: blur(14px);
+  opacity: .08;
+  pointer-events: none;
+}
+body.privacy-mode .privacy-mask {
+  display: flex;
+}
+
