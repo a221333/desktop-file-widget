@@ -65,12 +65,17 @@ Get the latest version from **[Releases](https://github.com/a221333/desktop-file
 
 Drag a card's title bar to move the widget. Use the **⋯** button for settings (opacity, always on top, start with Windows, include folders, OneCommander path…), and the tray icon to show, hide, or quit.
 
+### Version 2.0.1
+
+- Open an XLSX or XLSM file with Space. Switch worksheets from the dropdown. Each page shows up to 40 nonempty rows and 64 populated columns, with original row and column labels. The viewer reads saved values without executing macros or recalculating formulas. Use Open for full formatting or protected workbooks.
+- Right-click a file or press Delete on a selection. Review the paths before confirming. The widget asks the Windows Shell to recycle files on local fixed drives, skips folders and unsupported locations, and removes successfully recycled files from widget lists. Esc cancels. Removing a favorite or clearing the basket only removes references.
+
 ### Version 2 shortcuts and workflows
 
 - Use **Alt+Q** to summon the widget near the pointer. Change the shortcut or enable auto-hide in **⋯**. Assign separate shortcuts if both editions run together.
 - Ctrl-click, Shift-click, drag a box from empty space or use Ctrl+A. Drag selected files outside the window to copy them into OneCommander or Explorer. Folders stay inside the widget. Esc cancels.
 - Ctrl+C copies files, Ctrl+Shift+C copies paths and Ctrl+Alt+C copies names. Select a favorite folder and press Ctrl+V to copy into it. For conflicts, choose skip, keep both or replace. Dropping into an external app uses that app’s conflict UI.
-- Press Space for preview, arrows for adjacent files, Esc to close. Windows renders PDF pages and images. Text previews read up to 1 MiB. Office and CAD use installed preview handlers with a thumbnail or details fallback. Hover for more information.
+- Press Space for preview, arrows for adjacent files, Esc to close. Windows renders PDF pages and images. Text previews read up to 1 MiB. XLSX/XLSM use the built-in read-only table viewer. Other supported Office and CAD files use installed preview handlers with a thumbnail or details fallback. Hover for more information.
 - Ctrl+F searches paths, names and Chinese initials across recent items, favorites, the basket and monitored files. Use type/date filters. Cards highlight version numbers and distinguish similar names.
 - Downloads uses file creation time in the Windows Downloads directory. Modified includes Downloads and the folders you choose in settings. Each feed retains at most 500 entries. Subdirectories are opt-in.
 - Drag files to the bottom basket or use the context menu. It stores paths across restarts. Copy or drag the files together, or save to a new ZIP. Clearing the basket leaves the originals intact. Ctrl+H toggles privacy mode.
@@ -139,12 +144,17 @@ Windows 的"最近文件"藏在资源管理器的「快速访问」或各个软�
 
 两个版本的设置互相独立，可以同时安装。配置文件位置：`%APPDATA%\com.a221333.desktopfilewidget\config.json`（特供版为 `…desktopfilewidget.oc`）。
 
+### 2.0.1 更新
+
+- **Excel 预览**　选中 XLSX 或 XLSM 后按空格，可在上方切换工作表，在下方翻页。每页展示最多 40 个非空行、64 个有值的列，保留原始行号和列标。仅读取已保存的单元格值，不计算公式、不运行宏。隐藏工作表不显示。复杂排版、加密文件或超出预览限制的工作簿请点「打开」。
+- **删除文件**　选中一个或多个文件，按 Delete 或右键选择「删除文件到回收站…」。核对原文件路径后点击「移入回收站」，Esc 取消。仅支持本地固定磁盘上的文件，跳过文件夹和不支持回收的位置。回收成功后同步清理对应的收藏、置顶和文件篮记录。「移除收藏」和「清空文件篮」仍只移除记录。
+
 ### 2.0 操作指南
 
 - 按 **Alt+Q** 在鼠标附近呼出。可在 **⋯ → 快捷键、预览与监控目录** 修改快捷键或开启失焦隐藏。两个版本同时运行时请分别设置快捷键。
 - 按 Ctrl 点选、Shift 连选、从空白处框选或 Ctrl+A 全选当前列表。按住文件拖出窗口，放到 OneCommander 或资源管理器即可复制。仅允许文件拖出，Esc 可取消。
 - Ctrl+C 复制文件，Ctrl+Shift+C 复制路径，Ctrl+Alt+C 复制文件名。选中常用文件夹后按 Ctrl+V 复制到该目录。内部归档遇到重名会提示跳过、保留两份或确认覆盖，未选择时不写入。外部拖放由目标程序处理重名。
-- 悬停约半秒查看详情。单击选中后按空格预览，左右键切换文件，Esc 关闭。PDF 逐页渲染，图片支持缩放，文本仅读取前 1 MiB，文件夹每页 40 项。Office 和 CAD 使用 Windows 已注册的预览组件，缺少组件时显示可用的缩略图、详情和打开按钮。
+- 悬停约半秒查看详情。单击选中后按空格预览，左右键切换文件，Esc 关闭。PDF 逐页渲染，图片支持缩放，文本仅读取前 1 MiB，文件夹每页 40 项。XLSX、XLSM 使用内置只读表格预览，其他受支持的 Office 和 CAD 文件使用 Windows 已注册的预览组件，缺少组件时显示可用的缩略图、详情和打开按钮。
 - Ctrl+F 打开搜索与筛选，输入文件名、拼音首字母或路径可跨列表查找。支持按类型和日期过滤。相似文件名突出显示日期、编号及版本差异，同名项显示父目录。
 - 「最近下载」按下载文件夹中文件的创建时间排列。「最近修改」包含下载文件夹及手动添加的监控目录。两个列表各保留最多 500 条。子目录需主动勾选，变动合并后刷新。
 - 拖到最下方的文件篮或用右键加入。支持整篮复制、全选拖出、另存为新 ZIP。重启后恢复路径，清空只会移除记录。按 Ctrl+H 开关隐私模式。

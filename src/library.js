@@ -40,7 +40,7 @@ let gesture = null,
   nativeDrag = false,
   searchTicket = 0,
   searchTimer;
-const busy = () => gesture || nativeDrag || $('input.rename') || visible($('#preview'));
+const busy = () => gesture || nativeDrag || $('#recycle').open || recycling || $('input.rename') || visible($('#preview'));
 let trayHidden = false;
 const frozen = () => trayHidden || busy() || selected.size > 1 || document.hidden;
 const types = {
@@ -333,6 +333,7 @@ function refreshAll() {
 }
 function applySettings() {
   if (settings.privacyMode) {
+    cancelRecycle();
     cancelGesture();
     clearSelection();
     hideTip();

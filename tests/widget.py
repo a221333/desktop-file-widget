@@ -29,8 +29,13 @@ with sync_playwright() as pw:
       if(c==='copy_to_folder')return {done:a.paths.length,skipped:0,failed:[],conflicts:[]};
       if(c==='plugin:dialog|save')return 'C:/out.zip';
       if(c==='create_zip')return {done:a.paths.length,skipped:0,failed:[],conflicts:[]};
+      if(c==='recycle_files')return a.paths.slice(0,1);
       if(c==='get_recent')return data.slice(0,40);
       if(c==='catalog')return {downloads:data,modified:data.slice(1),errors:[]};
+      if(c==='details'&&a.path.endsWith('.xlsx')){
+        if(a.path==='bad.xlsx')throw Error('无法读取工作簿');
+        return {table:window.sheetPages[a.sheet===0?a.page:a.sheet+1]};
+      }
       if(c==='details')return {text:'内容 '+a.path,size:1024,modified:Date.now()};
       if(c==='get_settings')return {...cfg};
       if(c==='search_files')return a.query==='ht'?[0]:[];
@@ -65,9 +70,52 @@ with sync_playwright() as pw:
                 print(version,'idle Chromium JS bytes',samples,'median',statistics.median(samples))
             previous.shutdown()
     p.goto(f'http://127.0.0.1:{server.server_port}/')
+    import json
+    fixture = os.getenv("WIDGET_SHEET_PAGES")
+    sheets = ['合同台账','汇总','空表']
+    pages = json.loads(open(fixture,encoding='utf-8').read()) if fixture else [
+        dict(sheets=sheets,rows=[[0,[[0,'编号'],[26,'2040']]]],more=True),
+        dict(sheets=sheets,rows=[[40,[[0,'40']]]]),
+        dict(sheets=sheets,rows=[[3,[[3,'<b>中文</b>']]]]),
+        dict(sheets=sheets,rows=[]),
+    ]
+    p.evaluate('pages=>window.sheetPages=pages',pages)
+    p.wait_for_selector('#recent-list .tile')
+    p.evaluate("preview({name:'台账.xlsx',path:'台账.xlsx',ext:'xlsx'})")
+    assert '编号' in p.inner_text('#content') and '2040' in p.inner_text('#content')
+    assert p.inner_text('#content thead td:last-child')=='AA'
+    assert not p.evaluate("calls.some(([c,a])=>c==='office_preview'&&a.path)")
+    p.click('#forward')
+    assert p.inner_text('#content tbody td:first-child')=='41'
+    p.select_option('#sheet',label='汇总')
+    assert '<b>中文</b>' in p.inner_text('#content') and not p.locator('#content b').count()
+    p.select_option('#sheet',label='空表')
+    assert '没有可显示' in p.inner_text('#content')
+    p.evaluate("preview({name:'bad.xlsx',path:'bad.xlsx',ext:'xlsx'})")
+    assert '无法读取' in p.inner_text('#content')
+    p.click('#close')
     recent = p.locator('#recent-list .tile')
     folder = p.locator('#fav-list .tile').first
     assert recent.first.locator('mark').inner_text() == '2600'
+    folder.click()
+    p.keyboard.press('Delete')
+    assert not p.is_visible('#recycle')
+    recent.first.click(button='right')
+    p.get_by_text('删除文件到回收站…').click()
+    assert p.inner_text('#recycle li')=='C:/0.txt'
+    p.keyboard.press('Escape')
+    assert not p.is_visible('#recycle')
+    assert not p.evaluate("calls.some(([c])=>c==='recycle_files')")
+    recent.first.click()
+    recent.nth(1).click(modifiers=['Control'])
+    p.keyboard.press('Shift+Delete')
+    assert not p.is_visible('#recycle')
+    p.keyboard.press('Delete')
+    assert p.locator('#recycle li').all_text_contents()==['C:/0.txt','C:/1.txt']
+    assert not p.evaluate("calls.some(([c])=>c==='recycle_files')")
+    p.click('#recycle-confirm')
+    assert p.evaluate("calls.filter(([c])=>c==='recycle_files').length===1")
+    assert '未回收 1 项' in p.inner_text('#toast')
     recent.first.click()
     recent.nth(1).click(modifiers=['Control'])
     p.keyboard.press('Control+c')

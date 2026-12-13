@@ -202,7 +202,7 @@ pub fn office(hwnd: HWND, path: &str, bounds: [i32; 4]) -> Result<(), String> {
     let ext = format!(".{}", ext_of(path));
     if !matches!(
         ext.as_str(),
-        ".doc" | ".docx" | ".xls" | ".xlsx" | ".ppt" | ".pptx" | ".dwg" | ".dxf" | ".wps" | ".et"
+        ".doc" | ".docx" | ".xls" | ".ppt" | ".pptx" | ".dwg" | ".dxf" | ".wps" | ".et"
     ) {
         return Err("无预览组件".into());
     }

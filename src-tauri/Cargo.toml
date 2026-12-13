@@ -1,6 +1,6 @@
 [package]
 name = "desktop-file-widget"
-version = "2.0.0"
+version = "2.0.1"
 description = "桌面文件小组件：最近打开的文件 + 常用文件与文件夹"
 authors = ["a221333"]
 edition = "2021"
@@ -22,12 +22,14 @@ tauri-plugin-global-shortcut = "2"
 notify = "8"
 pinyin = { version = "0.10", default-features = false, features = ["plain"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
+calamine = { version = "0.31", default-features = false }
 tempfile = "3"
 lru = "0.16"
 walkdir = "2"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
+windows-core = "0.62"
 webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "Win32_Foundation",

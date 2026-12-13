@@ -102,6 +102,7 @@ function fileActions(item) {
       : [
           { label: '复制文件', sub: items.length + ' 项', action: () => transfer(items) },
           { label: '加入文件篮', action: () => updateBasket('add', pathsOf(items)) },
+          { label: '删除文件到回收站…', sub: 'Delete', disabled: !filesOnly(items).length, action: () => askRecycle(items) },
         ]),
   ];
 }
@@ -340,7 +341,7 @@ for (const name of ['pointercancel', 'lostpointercapture'])
   });
 
 currentWebview.onDragDropEvent(({ payload: { type, position, paths } }) => {
-  if (nativeDrag || settings.privacyMode || visible($('#options')) || visible($('#preview'))) return;
+  if (recycleDialog.open || nativeDrag || settings.privacyMode || visible($('#options')) || visible($('#preview'))) return;
   if (type === 'leave') return resetHint();
   const x = position?.x / devicePixelRatio,
     y = position?.y / devicePixelRatio;
@@ -353,3 +354,49 @@ currentWebview.onDragDropEvent(({ payload: { type, position, paths } }) => {
     else invoke('add_favorites', { paths, index: target.index ?? null }).catch(fail);
   }
 });
+
+// Snapshot the paths shown for confirmation, even if a list refreshes meanwhile.
+const recycleDialog = $('#recycle');
+let recyclePaths = [], recycling = false;
+function askRecycle(items) {
+  if (settings.privacyMode || recycling || recycleDialog.open || gesture || nativeDrag) return;
+  const files = unique(filesOnly(items));
+  if (!files.length) return toast('只能回收存在的文件，文件夹不会删除');
+  hideTip();
+  hideMenu();
+  recyclePaths = pathsOf(files);
+  const skipped = items.length - files.length;
+  $('#recycle-title').textContent = '将 ' + files.length + ' 个文件移入回收站？' +
+    (skipped ? '（跳过 ' + skipped + ' 项）' : '');
+  $('#recycle ol').replaceChildren(...recyclePaths.map(path =>
+    Object.assign(document.createElement('li'), {textContent: path})));
+  recycleDialog.showModal();
+}
+function cancelRecycle() {
+  if (recycleDialog.open) recycleDialog.close();
+  recyclePaths = [];
+  $('#recycle ol').replaceChildren();
+}
+recycleDialog.oncancel = cancelRecycle;
+$('#recycle-cancel').onclick = cancelRecycle;
+$('#recycle-confirm').onclick = async () => {
+  if (!recycleDialog.open || recycling || settings.privacyMode || !recyclePaths.length) return;
+  const paths = recyclePaths;
+  recycling = true;
+  cancelRecycle();
+  try {
+    const done = await invoke('recycle_files', {paths});
+    if (done.length) {
+      const removed = new Set(done.map(keyOf));
+      for (const feed of ['downloads', 'modified'])
+        catalog[feed] = catalog[feed].filter(item => !removed.has(keyOf(item.path)));
+    }
+    const skipped = paths.length - done.length;
+    toast('已移入回收站 ' + done.length + ' 项' +
+      (skipped ? '，未回收 ' + skipped + ' 项。请检查文件是否被占用或所在磁盘是否支持回收。' : ''), [], 4500);
+  } catch (e) { fail(e); }
+  finally {
+    recycling = false;
+    refreshAll();
+  }
+};

@@ -66,8 +66,17 @@
     </section>
   </main>
   <div id="selection" class="bar hidden"><span></span><button id="copy">复制</button><button id="collect">收藏</button><button id="put">入篮</button><button id="cancel">取消</button></div>
+  <dialog id="recycle" aria-labelledby="recycle-title">
+    <strong id="recycle-title"></strong>
+    <p>这会将磁盘上的原文件移入 Windows 回收站，并清理对应的收藏和文件篮记录。无法回收的项目将跳过。</p>
+    <ol></ol>
+    <div class="bar"><button id="recycle-cancel" autofocus>取消</button><button id="recycle-confirm">移入回收站</button></div>
+  </dialog>
   <section class="panel hidden" id="preview">
     <header class="bar"><strong></strong><button id="open">打开</button><button id="close">关闭</button></header>
+    <div class="bar hidden" id="sheet-bar">
+      <select id="sheet" aria-label="工作表"></select><small>只读 · 已保存的单元格值</small>
+    </div>
     <div id="content"></div>
     <footer class="bar"><button id="prev">←</button><button id="next">→</button><button id="minus">−</button><button id="plus">＋</button>
     <button id="back">上页</button><span></span><button id="forward">下页</button></footer>

@@ -5,7 +5,10 @@
 mod win;
 #[cfg(windows)]
 mod native;
+#[cfg(windows)]
+mod recycle;
 mod files;
+mod spreadsheet;
 mod library;
 mod operations;
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
@@ -1002,6 +1005,7 @@ fn main() {
             library::search_files,
             library::shortcut,
             operations::transfer,
+            operations::recycle_files,
             operations::clipboard_files,
             operations::copy_to_folder,
             operations::create_zip,

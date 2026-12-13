@@ -44,3 +44,10 @@ $baseline = .\tests\memory.ps1 -WidgetId 1234 -Label oldIdle
 4. 验证系统热键冲突提示、重启后恢复配置、下载及自选目录变更、Word/Excel/CAD 预览组件可用和缺失两种情况、PDF 翻页及大图缩放。预览 100 次后检查进程内存和句柄是否回落。复制与打包大文件时检查峰值、输出完整性和失败时临时文件清理。
 
 目前 Windows 整体内存增量、原生交互和长时间运行均未实测。
+
+## 2.0.1 回归测试
+
+- 在 Linux 独立执行 Rust 表格模块测试，验证稀疏列、隐藏工作表、跨页行号和不存在的工作表。Windows 可运行 `cargo test --locked --manifest-path src-tauri/Cargo.toml spreadsheet::tests`。
+- 用 XlsxWriter 生成中文多工作表样例，将 Rust 实际读取的四组结果（第一页、第二页、第二张表、空表）作为 JSON 数组，通过环境变量 `WIDGET_SHEET_PAGES` 指定 JSON 路径，执行 `python tests/widget.py`。不提供该变量时使用内置模拟值。检查数据渲染、切表、分页、空表和失败提示。
+- 删除测试仅模拟 Tauri 回收请求，覆盖右键、Esc、Delete、Shift+Delete 不触发、文件夹保护和部分失败反馈。测试不向真实回收站发送文件。
+- 待 Windows 实机验证时，仅使用可丢弃的样例文件。检查确认框路径、取消后文件保留、确认后回收站中可还原、恢复后文件内容一致，并确认网络路径和不可回收项目不受影响。

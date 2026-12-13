@@ -334,3 +334,20 @@ body.privacy-mode :is(#basket,#filters,#selection,#preview,#options,.tip,.ghost,
   .widget:has(#basket.expanded) #fav-card { display:none }
 }
 .toast:not(:has(button)) { pointer-events:none; bottom:54px }
+
+#sheet-bar select { flex:1; background:white }
+#sheet-bar small { color:var(--sub); margin-left:6px }
+#content table { border-spacing:0; font-size:12px; line-height:1.5; min-width:100% }
+#content td { border:solid #dae2ec; border-width:0 1px 1px 0; padding:5px 8px; min-width:80px; max-width:230px; width:max-content; white-space:pre-wrap; overflow-wrap:anywhere }
+#content thead td, #content td:first-child { position:sticky; background:#eaf1f9; color:#345375; text-align:center }
+#content thead td { top:-8px; z-index:2 }
+#content td:first-child { left:-8px; min-width:34px }
+#content thead td:first-child { z-index:3 }
+#recycle { max-width:min(420px,92vw); border:none; border-radius:16px; padding:20px; color:var(--text); background:#f5f8ff; font-size:13px }
+#recycle::backdrop { background:#0b183c59 }
+#recycle p { color:var(--sub); line-height:1.6 }
+#recycle ol { max-height:38vh; overflow:auto; background:white; border-radius:8px; padding:8px 12px 8px 38px; user-select:text }
+#recycle li { overflow-wrap:anywhere; padding:4px 0 }
+#recycle .bar { justify-content:flex-end; gap:10px; padding:0 }
+#recycle button { padding:8px 14px; background:#e2eafa; color:var(--text) }
+#recycle #recycle-confirm { background:#b52632; color:white }

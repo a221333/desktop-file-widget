@@ -6,6 +6,7 @@ let tipTimer,
   previewTicket = 0,
   current = null,
   pageNo = 0,
+  sheetNo = 0,
   zoom = 1;
 let summoned = false,
   previewLoading = false,
@@ -84,10 +85,11 @@ function closePreview() {
   current = null;
   requestPending = false;
   content.replaceChildren();
+  $('#sheet').replaceChildren();
   show(panel, false);
   resume();
 }
-function preview(item, index = 0) {
+function preview(item, index = 0, sheet = 0) {
   if (!item || settings.privacyMode) return;
   if (item.missing) return toast('文件已失效');
   if (current) closeOffice();
@@ -95,6 +97,8 @@ function preview(item, index = 0) {
   hideTip();
   current = item;
   pageNo = index;
+  sheetNo = sheet;
+  show($('#sheet-bar'), false);
   zoom = 1;
   ++previewTicket;
   show(panel, true);
@@ -114,13 +118,13 @@ async function renderPreview() {
     ticket = previewTicket;
   try {
     const path = item.path;
-    const office = /^(docx?|xlsx?|pptx?|dwg|dxf|wps|et)$/.test(item.ext);
+    const office = /^(docx?|xls|pptx?|dwg|dxf|wps|et)$/.test(item.ext);
     if (office) {
       const r = content.getBoundingClientRect(),
         bounds = [r.x, r.y, r.width, r.height].map((n) => Math.round(n * devicePixelRatio));
       try {
         await invoke('office_preview', { path, bounds });
-        if (ticket === previewTicket) content.replaceChildren();
+        if (ticket === previewTicket) content.textContent = '若系统预览未显示，请点击“打开”查看原文件。';
         return;
       } catch {
         /* Show a thumbnail and file details when no handler is installed. */
@@ -133,10 +137,14 @@ async function renderPreview() {
         Math.ceil(Math.max(content.clientWidth, content.clientHeight) * devicePixelRatio * 1.6),
       ),
     );
-    const data = await invoke('details', { path, page: pageNo, limit });
+    const data = await invoke('details', { path, page: pageNo, sheet: sheetNo, limit });
     if (ticket !== previewTicket) return;
     content.replaceChildren();
     content.scrollTop = content.scrollLeft = 0;
+    if (data.table) {
+      renderSheet(data.table);
+      return;
+    }
     if (data.image) {
       const img = Object.assign(new Image(), { src: data.image, draggable: false });
       img.style.width = '100%';
@@ -165,6 +173,40 @@ async function renderPreview() {
     }
   }
 }
+function columnName(index) {
+  let name = '';
+  for (let n = index + 1; n; n = Math.floor((n - 1) / 26))
+    name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+  return name;
+}
+
+$('#sheet').onchange = (e) => preview(current, 0, Number(e.target.value));
+function renderSheet({ sheets, rows, more, clipped }) {
+  $('#sheet').replaceChildren(...sheets.map((name, i) => new Option(name, String(i))));
+  $('#sheet').selectedIndex = sheetNo;
+  show($('#sheet-bar'), true);
+  if (!rows.length) content.textContent = '此工作表没有可显示的值。可切换工作表或点击“打开”。';
+  else {
+    const columns = [...new Set(rows.flatMap(([, cells]) => cells.map(([col]) => col)))].sort((a,b)=>a-b);
+    const table = document.createElement('table');
+    const header = table.createTHead().insertRow();
+    for (const name of ['', ...columns.map(columnName)]) header.insertCell().textContent = name;
+    const body = table.createTBody();
+    for (const [number, cells] of rows) {
+      const row = body.insertRow(), values = new Map(cells);
+      row.insertCell().textContent = number + 1;
+      for (const col of columns) row.insertCell().textContent = values.get(col) ?? '';
+    }
+    if (clipped) content.append('部分长文本或列已省略，请打开原文件查看完整内容。');
+    content.append(table);
+  }
+  $('#preview footer span').textContent = '第 ' + (pageNo + 1) + ' 页';
+  show($('#back'), true);
+  show($('#forward'), true);
+  $('#back').disabled = !pageNo;
+  $('#forward').disabled = !more;
+}
+
 function step(delta) {
   const all = rows.get(activeList);
   const index = all.findIndex((i) => samePath(i.path, current.path));
@@ -181,8 +223,8 @@ function magnify(delta) {
 }
 $('#minus').onclick = () => magnify(-0.25);
 $('#plus').onclick = () => magnify(0.25);
-$('#back').onclick = () => preview(current, pageNo - 1);
-$('#forward').onclick = () => preview(current, pageNo + 1);
+$('#back').onclick = () => preview(current, pageNo - 1, sheetNo);
+$('#forward').onclick = () => preview(current, pageNo + 1, sheetNo);
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 $('#open').onclick = () => openPath(current.path);
@@ -191,7 +233,7 @@ let resizeTimer;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
-    if (current) preview(current, pageNo);
+    if (current) preview(current, pageNo, sheetNo);
   }, 180);
 });
 
@@ -215,7 +257,7 @@ document.addEventListener('visibilitychange', () => {
 });
 document.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
-  if (e.isComposing) return;
+  if (e.isComposing || recycleDialog.open) return;
   if (key === 'escape') {
     if (e.target.matches('.rename')) return;
     if (gesture) cancelGesture();
@@ -241,6 +283,11 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   if (gesture || nativeDrag) return;
+  if (key === 'delete' && !e.repeat && !e.shiftKey && !e.ctrlKey && !e.altKey && selected.size) {
+    e.preventDefault();
+    askRecycle(chosen());
+    return;
+  }
   if (key === ' ' && focusItem) {
     e.preventDefault();
     preview(focusItem);
@@ -270,6 +317,7 @@ document.addEventListener('keydown', (e) => {
 
 listen('widget-hidden', () => {
   trayHidden = true;
+  cancelRecycle();
   pending = true;
   summoned = false;
   cancelGesture();

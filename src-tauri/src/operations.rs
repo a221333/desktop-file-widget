@@ -86,18 +86,26 @@ pub async fn details(
     state: St<'_>,
     path: String,
     page: Option<u32>,
+    sheet: Option<usize>,
     limit: u32,
 ) -> Result<Value, String> {
     if state.cfg().privacy_mode {
         return Err("隐私模式已开启".into());
     }
-    tauri::async_runtime::spawn_blocking(move || read_preview(path, page, limit.clamp(96, 1600)))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        read_preview(path, page, sheet.unwrap_or(0), limit.clamp(96, 1600))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // Limit concurrent decoders even when moving quickly between items.
-fn read_preview(path: String, page: Option<u32>, limit: u32) -> Result<Value, String> {
+fn read_preview(
+    path: String,
+    page: Option<u32>,
+    sheet: usize,
+    limit: u32,
+) -> Result<Value, String> {
     static DECODER: Mutex<()> = Mutex::new(());
     let _guard = DECODER.lock().unwrap();
     let meta = fs::metadata(&path).map_err(|e| e.to_string())?;
@@ -121,6 +129,11 @@ fn read_preview(path: String, page: Option<u32>, limit: u32) -> Result<Value, St
         return Err("不是普通文件".into());
     }
     let ext = ext_of(&path);
+    if let Some(index) = page.filter(|_| matches!(ext.as_str(), "xlsx" | "xlsm")) {
+        let table = spreadsheet::read(Path::new(&path), sheet, index)?;
+        out["table"] = serde_json::to_value(table).map_err(|e| e.to_string())?;
+        return Ok(out);
+    }
     if page.is_some()
         && matches!(
             ext.as_str(),
@@ -170,4 +183,43 @@ fn read_preview(path: String, page: Option<u32>, limit: u32) -> Result<Value, St
         }
     }
     Ok(out)
+}
+
+#[tauri::command]
+pub async fn recycle_files(
+    window: WebviewWindow,
+    state: St<'_>,
+    paths: Vec<String>,
+) -> Result<Vec<String>, String> {
+    if state.cfg().privacy_mode {
+        return Err("隐私模式已开启".into());
+    }
+    #[cfg(windows)]
+    {
+        let owner = window.hwnd().map_err(|e| e.to_string())?.0 as isize;
+        // A dedicated STA keeps Shell dialogs off the WebView event callback.
+        let done = tauri::async_runtime::spawn_blocking(move || {
+            std::thread::spawn(move || recycle::run(owner, paths))
+                .join()
+                .map_err(|_| "回收操作失败".to_string())?
+        })
+        .await
+        .map_err(|e| e.to_string())??;
+        if !done.is_empty() {
+            let keys: HashSet<_> = done.iter().map(|p| norm(p)).collect();
+            {
+                let mut cfg = state.cfg();
+                cfg.pinned.retain(|p| !keys.contains(&norm(p)));
+                cfg.tracked_recent
+                    .retain(|t| !keys.contains(&norm(&t.path)));
+                cfg.basket.retain(|p| !keys.contains(&norm(p)));
+                cfg.favorites.retain(|f| !keys.contains(&norm(&f.path)));
+            }
+            state.mark_dirty();
+            state.save_now();
+        }
+        Ok(done)
+    }
+    #[cfg(not(windows))]
+    Err("仅支持 Windows 回收站".into())
 }
