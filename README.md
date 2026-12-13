@@ -1,26 +1,32 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128.png" width="96" alt="logo" />
+<img src="src-tauri/icons/128x128.png" width="64" alt="Desktop File Widget 图标" />
 
 # Desktop File Widget · 桌面文件小组件
 
-**A tiny, beautiful Windows desktop widget for your recent files and favorite folders.**<br/>
-**一个小巧好看的 Windows 桌面小组件：最近打开的文件 + 常用文件与文件夹，一眼可见，双击即开。**
+**刚改完的文件，存哪儿了？按 `Alt+Q`，在鼠标旁找回来。**
 
-[![Release](https://img.shields.io/github/v/release/a221333/desktop-file-widget?label=download&color=2f7cf6)](https://github.com/a221333/desktop-file-widget/releases/latest)
-![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4)
-![Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24c8db)
-[![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+在 Windows 桌面直接找最近打开、下载和修改的文件。<br />
+`Ctrl+F` 按文件名、拼音首字母或路径搜索，`Space` 预览 Excel、PDF 和图片。<br />
+跨文件夹收材料？拖进文件篮，一次复制或打成 ZIP。
 
-[English](#english) · [中文](#中文)
+**[下载 Windows 版](https://github.com/a221333/desktop-file-widget/releases/latest)** · [中文指南](#中文) · [English](#english)
 
-<img src="docs/screenshot.png" width="460" alt="screenshot" />
+[![Latest release](https://img.shields.io/github/v/release/a221333/desktop-file-widget?label=version&color=2f7cf6)](https://github.com/a221333/desktop-file-widget/releases/latest)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4)
+[![MIT License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
+
+<img src="docs/readme-v2.0.1.webp" width="1000" alt="2.0.1 界面：左侧是最近文件、收藏和文件篮；右侧是 Excel 工作表的只读预览" />
+
+<sub>2.0.1 前端界面演示，使用示例文件与表格数据 / v2.0.1 UI rendered with sample data.</sub>
 
 </div>
 
 ---
 
 ## English
+
+**The file you just edited, right at your cursor.** Press `Alt+Q` to summon the widget, `Ctrl+F` to find a file, or `Space` to preview a spreadsheet, PDF, or image. Collect files from different folders in the basket and export one ZIP.
 
 ### Why?
 
