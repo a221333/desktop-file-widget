@@ -12,6 +12,7 @@
       <header class="card-header" data-tauri-drag-region>
         <h2 data-tauri-drag-region>最近打开的文件</h2>
         <div class="actions">
+          <button class="btn icon" id="find" title="搜索和筛选 (Ctrl+F)">搜索</button>
           <button class="btn icon" id="btn-privacy" title="隐私模式 (Ctrl+H)" aria-label="隐私模式">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
           </button>
@@ -19,6 +20,15 @@
           <button class="btn icon" id="btn-menu" title="设置">⋯</button>
         </div>
       </header>
+      <nav id="sources" class="bar">
+        <button data-feed="recent" class="active">最近打开</button><button data-feed="downloads">最近下载</button>
+        <button data-feed="modified">最近修改</button><button data-feed="pinned">已置顶</button>
+      </nav>
+      <div class="bar hidden" id="filters">
+        <input id="query" placeholder="文件名、拼音首字母、路径" type="search">
+        <select id="type" aria-label="文件类型"><option value="">全部类型</option><option>PDF</option><option>Excel</option><option>Word</option><option>CAD</option><option>图片</option><option>文件夹</option></select>
+        <select id="days" aria-label="日期"><option value="">全部日期</option><option value="1">今天</option><option value="2">昨天</option><option value="7">近七天</option></select>
+      </div>
       <div class="card-body">
         <div class="grid" id="recent-list"></div>
         <div class="empty hidden" id="recent-empty">暂无最近打开的文件</div>
@@ -27,7 +37,7 @@
         <div class="privacy-label">隐私模式已开启</div>
         <button class="btn privacy-off">恢复显示</button>
       </div>
-      <footer class="hint" data-tauri-drag-region>双击打开 / 右键可收藏置顶 / 取消收藏 / 定位文件</footer>
+      <footer class="hint" data-tauri-drag-region>空格预览 · Ctrl 多选 · 拖出复制</footer>
     </section>
 
     <!-- 常用文件与文件夹 -->
@@ -46,15 +56,38 @@
         <div class="privacy-label">隐私模式已开启</div>
         <button class="btn privacy-off">恢复显示</button>
       </div>
-      <footer class="hint" data-tauri-drag-region>文件可直接拖入此卡片，拖拽可自由排序</footer>
+      <footer class="hint" data-tauri-drag-region>拖到文件夹中央复制 · 拖到空白处收藏</footer>
       <div class="drop-overlay" id="drop-overlay">松开鼠标即可收藏</div>
     </section>
+    <section id="basket" class="card">
+      <header class="bar"><button id="basket-toggle">文件篮</button><span id="total"></span>
+        <button id="copy-all">复制</button><button id="zip">ZIP</button><button id="clear">清空</button></header>
+      <div class="card-body"><div class="grid" id="basket-list"></div><div id="basket-empty" class="empty">把文件拖到这里，原文件保留在原处</div></div>
+    </section>
   </main>
+  <div id="selection" class="bar hidden"><span></span><button id="copy">复制</button><button id="collect">收藏</button><button id="put">入篮</button><button id="cancel">取消</button></div>
+  <section class="panel hidden" id="preview">
+    <header class="bar"><strong></strong><button id="open">打开</button><button id="close">关闭</button></header>
+    <div id="content"></div>
+    <footer class="bar"><button id="prev">←</button><button id="next">→</button><button id="minus">−</button><button id="plus">＋</button>
+    <button id="back">上页</button><span></span><button id="forward">下页</button></footer>
+  </section>
+  <section class="panel hidden" id="options"><header class="bar"><strong>快捷键与目录</strong><button id="done">完成</button></header>
+    <label>全局呼出快捷键（留空关闭）</label>
+    <div class="bar"><input id="key" placeholder="Alt+Q"><button id="bind">保存快捷键</button></div>
+    <label><input type="checkbox" id="autoHide"> 快捷键呼出后，失焦自动隐藏</label>
+    <label><input type="checkbox" id="tips"> 悬停显示详情</label>
+    <strong>最近修改</strong><small>包含系统下载目录和下列自选目录。勾选子目录可递归监听。</small>
+    <div id="roots"></div><button class="btn" id="watch">添加监控目录</button><small id="errors"></small>
+  </section>
 
   <div class="menu hidden" id="menu"></div>
   <div class="tip hidden" id="tip"></div>
   <div class="toast hidden" id="toast"></div>
 
   <script src="app.js"></script>
+  <script src="library.js"></script>
+  <script src="actions.js"></script>
+  <script src="preview.js"></script>
 </body>
 </html>

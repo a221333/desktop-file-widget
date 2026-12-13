@@ -9,7 +9,6 @@
 
 [![Release](https://img.shields.io/github/v/release/a221333/desktop-file-widget?label=download&color=2f7cf6)](https://github.com/a221333/desktop-file-widget/releases/latest)
 ![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4)
-![Size](https://img.shields.io/badge/size-~4%20MB-1f9d55)
 ![Tauri](https://img.shields.io/badge/built%20with-Tauri%202-24c8db)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
@@ -29,7 +28,7 @@ Windows hides your recent files behind Explorer's *Quick access* or each app's o
 
 ### ✨ Highlights
 
-- **🪶 Tiny & fast:** about **4 MB** (installer about 1.4 MB). Built with Rust + Tauri on the system WebView2, with no bundled Chromium. Uses almost no memory or CPU while idle.
+- **🪶 Tiny & fast:** Rust and Tauri use the system WebView2 runtime. Long lists render visible rows on demand.
 - **🕘 Recent files, automatically:** reads the Windows *Recent* list (works with WPS, Office, PDF readers, and any app that registers recent files). Updates by itself the moment you open something.
 - **🏷️ Knows the app:** every item shows its real system icon, the app that opens it (*WPS*, *Word*, *Excel*, *Acrobat*…), and when you last opened it.
 - **⭐ Pin what matters:** right-click to pin a recent file to the top so it never scrolls away, or remove things you don't want to see.
@@ -62,9 +61,21 @@ Get the latest version from **[Releases](https://github.com/a221333/desktop-file
 |---|---|---|
 | Double-click | Open | Open (folders open in OneCommander in the OC edition) |
 | Right-click | Pin to top / Unpin · Show in folder · Add to favorites · Copy path · Remove from list | Open · Show in folder · Rename · Copy path · Remove |
-| Drag | Drop onto the Favorites card to add | Reorder; drop files/folders from Explorer to add |
+| Drag | Drop on a gap to add a favorite | Reorder at tile edges. Drop files on a folder center to copy |
 
 Drag a card's title bar to move the widget. Use the **⋯** button for settings (opacity, always on top, start with Windows, include folders, OneCommander path…), and the tray icon to show, hide, or quit.
+
+### Version 2 shortcuts and workflows
+
+- Use **Alt+Q** to summon the widget near the pointer. Change the shortcut or enable auto-hide in **⋯**. Assign separate shortcuts if both editions run together.
+- Ctrl-click, Shift-click, drag a box from empty space or use Ctrl+A. Drag selected files outside the window to copy them into OneCommander or Explorer. Folders stay inside the widget. Esc cancels.
+- Ctrl+C copies files, Ctrl+Shift+C copies paths and Ctrl+Alt+C copies names. Select a favorite folder and press Ctrl+V to copy into it. For conflicts, choose skip, keep both or replace. Dropping into an external app uses that app’s conflict UI.
+- Press Space for preview, arrows for adjacent files, Esc to close. Windows renders PDF pages and images. Text previews read up to 1 MiB. Office and CAD use installed preview handlers with a thumbnail or details fallback. Hover for more information.
+- Ctrl+F searches paths, names and Chinese initials across recent items, favorites, the basket and monitored files. Use type/date filters. Cards highlight version numbers and distinguish similar names.
+- Downloads uses file creation time in the Windows Downloads directory. Modified includes Downloads and the folders you choose in settings. Each feed retains at most 500 entries. Subdirectories are opt-in.
+- Drag files to the bottom basket or use the context menu. It stores paths across restarts. Copy or drag the files together, or save to a new ZIP. Clearing the basket leaves the originals intact. Ctrl+H toggles privacy mode.
+
+For GNU cross-builds, extract the ZIP and keep WebView2Loader.dll next to the executable. See [validation](docs/validation.md) for tests and Windows memory measurement.
 
 ### 🛠️ Build from source
 
@@ -89,7 +100,7 @@ Windows 的"最近文件"藏在资源管理器的「快速访问」或各个软�
 
 ### ✨ 软件特色
 
-- **🪶 小巧轻快**：程序只有约 **4 MB**（安装包约 1.4 MB）。用 Rust + Tauri 开发，调用系统自带的 WebView2，不内置浏览器，后台几乎不占内存和 CPU。
+- **🪶 小巧轻快**：使用 Rust、Tauri 和系统 WebView2。长列表按需渲染，预览按页读取。
 - **🕘 自动显示最近文件**：读取 Windows 系统的最近文件列表，WPS、Office、PDF 阅读器等软件打开过的文件都会出现，刚打开的文件马上就能看到。
 - **🏷️ 显示打开方式**：每一项都显示系统图标、打开它的软件（WPS / Word / Excel / Acrobat…）和最近打开的时间，比如 `WPS · 09-13 04:14`。
 - **⭐ 收藏置顶**：右键可以把重要文件固定在最前面，不会被新打开的文件挤下去；不想看到的也能从列表里移除。
@@ -122,11 +133,23 @@ Windows 的"最近文件"藏在资源管理器的「快速访问」或各个软�
 |---|---|---|
 | 双击 | 打开 | 打开（特供版中文件夹用 OneCommander 打开） |
 | 右键 | 收藏置顶 / 取消收藏 · 定位文件 · 添加到常用 · 复制路径 · 从列表中移除 | 打开 · 定位文件 · 重命名显示名称 · 复制路径 · 移除收藏 |
-| 拖拽 | 拖到「常用」卡片即可收藏 | 拖动排序；从资源管理器拖入即可收藏 |
+| 拖拽 | 拖至「常用」空白处收藏 | 拖至边缘排序，拖入文件夹中央复制 |
 
 拖动卡片标题栏可以移动小组件；右上角 **⋯** 菜单里可以调整不透明度、始终置顶、开机自启、最近列表是否包含文件夹、OneCommander 路径等；托盘图标可以显示、隐藏或退出。
 
 两个版本的设置互相独立，可以同时安装。配置文件位置：`%APPDATA%\com.a221333.desktopfilewidget\config.json`（特供版为 `…desktopfilewidget.oc`）。
+
+### 2.0 操作指南
+
+- 按 **Alt+Q** 在鼠标附近呼出。可在 **⋯ → 快捷键、预览与监控目录** 修改快捷键或开启失焦隐藏。两个版本同时运行时请分别设置快捷键。
+- 按 Ctrl 点选、Shift 连选、从空白处框选或 Ctrl+A 全选当前列表。按住文件拖出窗口，放到 OneCommander 或资源管理器即可复制。仅允许文件拖出，Esc 可取消。
+- Ctrl+C 复制文件，Ctrl+Shift+C 复制路径，Ctrl+Alt+C 复制文件名。选中常用文件夹后按 Ctrl+V 复制到该目录。内部归档遇到重名会提示跳过、保留两份或确认覆盖，未选择时不写入。外部拖放由目标程序处理重名。
+- 悬停约半秒查看详情。单击选中后按空格预览，左右键切换文件，Esc 关闭。PDF 逐页渲染，图片支持缩放，文本仅读取前 1 MiB，文件夹每页 40 项。Office 和 CAD 使用 Windows 已注册的预览组件，缺少组件时显示可用的缩略图、详情和打开按钮。
+- Ctrl+F 打开搜索与筛选，输入文件名、拼音首字母或路径可跨列表查找。支持按类型和日期过滤。相似文件名突出显示日期、编号及版本差异，同名项显示父目录。
+- 「最近下载」按下载文件夹中文件的创建时间排列。「最近修改」包含下载文件夹及手动添加的监控目录。两个列表各保留最多 500 条。子目录需主动勾选，变动合并后刷新。
+- 拖到最下方的文件篮或用右键加入。支持整篮复制、全选拖出、另存为新 ZIP。重启后恢复路径，清空只会移除记录。按 Ctrl+H 开关隐私模式。
+
+本次 GNU 交叉构建的 ZIP 需要完整解压，保持 `WebView2Loader.dll` 和程序在同一目录。详见[验证记录及内存测量方法](docs/validation.md)。
 
 ### 🛠️ 从源码构建
 

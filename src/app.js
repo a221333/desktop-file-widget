@@ -49,38 +49,9 @@ function refreshNames() {
     const raw = tile.dataset.rawName;
     const nameEl = tile.querySelector('.name');
     if (raw && nameEl && !tile.querySelector('input.rename')) {
-      nameEl.textContent = middleEllipsis(raw, maxW);
+      paintName(nameEl, raw, maxW);
     }
   }
-}
-
-// 悬停完整文件名提示
-const tipEl = $('#tip');
-let tipTimer = null;
-function hideTip() {
-  clearTimeout(tipTimer);
-  tipEl.classList.add('hidden');
-}
-function scheduleTip(tile, item) {
-  hideTip();
-  tipTimer = setTimeout(() => {
-    if (drag || settings.privacyMode) return;
-    tipEl.replaceChildren();
-    const n = document.createElement('div');
-    n.className = 'tip-name';
-    n.textContent = item.name;
-    const p = document.createElement('div');
-    p.className = 'tip-path';
-    p.textContent = item.path;
-    tipEl.append(n, p);
-    tipEl.classList.remove('hidden');
-    const r = tile.getBoundingClientRect();
-    const tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
-    const x = Math.max(8, Math.min(r.left, window.innerWidth - tw - 8));
-    const y = r.bottom + 6 + th <= window.innerHeight - 6 ? r.bottom + 6 : Math.max(8, r.top - th - 6);
-    tipEl.style.left = `${x}px`;
-    tipEl.style.top = `${y}px`;
-  }, 180);
 }
 
 // 系统图标获取失败时的彩色兜底图标
@@ -126,9 +97,9 @@ function makeTile(item, title, sub) {
   tile.querySelector('.name').textContent = title;
   tile.querySelector('.sub').textContent = sub;
   tile.addEventListener('mouseenter', () => scheduleTip(tile, item));
-  tile.addEventListener('mouseleave', hideTip);
+  tile.addEventListener('mouseleave', leaveTip);
   tile.addEventListener('mousedown', hideTip);
-  setIcon(tile.querySelector('.ico'), item);
+  queueIcon(tile, item);
   return tile;
 }
 
@@ -139,7 +110,7 @@ async function copyText(text) {
     ta.value = text; document.body.appendChild(ta); ta.select();
     document.execCommand('copy'); ta.remove();
   }
-  toast('已复制路径');
+  toast('已复制');
 }
 
 // ---------------------------------------------------------------------------
@@ -240,6 +211,7 @@ const setSetting = (key, value) => invoke('set_setting', { key, value }).catch((
 function showAppMenu(x, y) {
   const s = settings;
   const items = [
+    { label: '快捷键、预览与监控目录…', action: options },
     { title: '背景不透明度' },
     { label: '低（更通透）', checked: s.opacity === 'low', action: () => setSetting('opacity', 'low') },
     { label: '中', checked: s.opacity === 'medium', action: () => setSetting('opacity', 'medium') },
@@ -269,6 +241,7 @@ function showAppMenu(x, y) {
 
 function showRecentMenu(e, item) {
   showMenu(e.clientX, e.clientY, [
+    ...fileActions(item),
     { label: '打开', action: () => openPath(item.path) },
     { label: useOC() ? '在 OneCommander 中定位' : '定位文件', action: () => revealPath(item.path) },
     ...(useOC() ? [{ label: '在资源管理器中定位', action: () => revealPath(item.path, true) }] : []),
@@ -281,13 +254,14 @@ function showRecentMenu(e, item) {
       action: () => invoke('add_favorites', { paths: [item.path], index: null }) },
     { label: '复制路径', action: () => copyText(item.path) },
     '-',
-    { label: '从列表中移除', action: () => invoke('hide_recent', { path: item.path }) },
+    ...(feed==='recent' ? [{ label: '从列表中移除', action: () => invoke('hide_recent', { path: item.path }) }] : []),
   ]);
 }
 
 function showFavoriteMenu(e, item, index) {
   const ocDir = useOC() && item.isDir;
   showMenu(e.clientX, e.clientY, [
+    ...fileActions(item),
     { label: ocDir ? '在 OneCommander 中打开' : '打开', disabled: item.missing, action: () => openPath(item.path) },
     ...(ocDir ? [{ label: '用资源管理器打开', disabled: item.missing, action: () => openPath(item.path, true) }] : []),
     { label: useOC() ? '在 OneCommander 中定位' : '定位文件', action: () => revealPath(item.path) },
@@ -303,30 +277,9 @@ const samePath = (a, b) => a.replace(/\//g, '\\').toLowerCase() === b.replace(/\
 // ---------------------------------------------------------------------------
 // 最近打开的文件
 // ---------------------------------------------------------------------------
-let recentLoading = false, recentQueued = false;
-async function loadRecent() {
-  if (recentLoading) { recentQueued = true; return; }
-  recentLoading = true;
-  const btn = $('#btn-refresh');
-  btn.classList.add('spin');
-  try {
-    const items = await invoke('get_recent');
-    const body = recentList.parentElement;
-    const top = body.scrollTop;
-    recentList.replaceChildren(...items.map(renderRecent));
-    body.scrollTop = top;
-    $('#recent-empty').classList.toggle('hidden', items.length > 0);
-  } catch (e) {
-    toast('读取最近文件失败：' + e, [], 3500);
-  } finally {
-    recentLoading = false;
-    btn.classList.remove('spin');
-    if (recentQueued) { recentQueued = false; loadRecent(); }
-  }
-}
-
 function renderRecent(item) {
-  const tile = makeTile(item, middleEllipsis(item.name), `${item.app} · ${fmtTime(item.time)}`);
+  const sub = item.app || item.ext?.toUpperCase() || (item.isDir?'文件夹':'文件');
+  const tile = makeTile(item, middleEllipsis(item.name), item.time ? sub+' · '+fmtTime(item.time) : sub);
   if (item.pinned) {
     const pin = document.createElement('span');
     pin.className = 'pin';
@@ -336,21 +289,13 @@ function renderRecent(item) {
   }
   tile.addEventListener('dblclick', () => openPath(item.path));
   tile.addEventListener('contextmenu', (e) => { e.preventDefault(); showRecentMenu(e, item); });
-  enableDrag(tile, { kind: 'recent', item });
+  wire(tile,item,recentList);
   return tile;
 }
 
 // ---------------------------------------------------------------------------
 // 常用文件与文件夹
 // ---------------------------------------------------------------------------
-let favorites = [];
-
-async function loadFavorites() {
-  favorites = await invoke('get_favorites');
-  favList.replaceChildren(...favorites.map(renderFavorite));
-  $('#fav-empty').classList.toggle('hidden', favorites.length > 0);
-}
-
 function renderFavorite(item, index) {
   const sub = item.missing ? '已失效（找不到路径）' : item.isDir ? '文件夹' : (item.ext ? item.ext.toUpperCase() + ' 文件' : '文件');
   const tile = makeTile(item, middleEllipsis(item.name), sub);
@@ -358,7 +303,7 @@ function renderFavorite(item, index) {
   if (item.missing) tile.classList.add('missing');
   tile.addEventListener('dblclick', () => !item.missing && openPath(item.path));
   tile.addEventListener('contextmenu', (e) => { e.preventDefault(); showFavoriteMenu(e, item, index); });
-  enableDrag(tile, { kind: 'fav', item, index });
+  wire(tile,item,favList,index);
   return tile;
 }
 
@@ -376,6 +321,7 @@ function startRename(index) {
   const finish = (ok) => {
     if (done) return;
     done = true;
+    input.replaceWith(nameEl);
     if (ok) invoke('rename_favorite', { index, name: input.value });
     else loadFavorites();
   };
@@ -405,88 +351,8 @@ function dropIndexAt(x, y) {
     if (y <= r.bottom && x < r.left + r.width / 2) return { index: +t.dataset.index, tile: t, before: true };
     if (y <= r.bottom && x <= r.right) return { index: +t.dataset.index + 1, tile: t, before: false };
   }
-  return { index: tiles.length, tile: tiles[tiles.length - 1], before: false };
+  return { index: favorites.length, tile: tiles[tiles.length - 1], before: false };
 }
-function showDropHint(x, y, overlay) {
-  clearMarkers();
-  const inside = insideFavCard(x, y);
-  favCard.classList.toggle(overlay ? 'drag-over' : 'drop-target', inside);
-  if (inside && favorites.length) {
-    const { tile, before } = dropIndexAt(x, y);
-    if (tile) tile.classList.add(before ? 'drop-before' : 'drop-after');
-  }
-  return inside;
-}
-
-function enableDrag(tile, src) {
-  let st = null;
-  tile.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    st = { x: e.clientX, y: e.clientY, started: false, ghost: null, id: e.pointerId };
-  });
-  tile.addEventListener('pointermove', (e) => {
-    if (!st) return;
-    if (!st.started) {
-      if (Math.hypot(e.clientX - st.x, e.clientY - st.y) < 6) return;
-      st.started = true;
-      tile.setPointerCapture(st.id);
-      tile.classList.add('dragging');
-      st.ghost = tile.cloneNode(true);
-      st.ghost.classList.remove('dragging');
-      st.ghost.classList.add('ghost');
-      document.body.appendChild(st.ghost);
-    }
-    st.ghost.style.left = e.clientX + 10 + 'px';
-    st.ghost.style.top = e.clientY + 6 + 'px';
-    showDropHint(e.clientX, e.clientY, false);
-  });
-  const end = async (e, cancelled) => {
-    if (!st) return;
-    const s = st;
-    st = null;
-    if (!s.started) return;
-    s.ghost.remove();
-    tile.classList.remove('dragging');
-    favCard.classList.remove('drop-target');
-    clearMarkers();
-    if (cancelled || !insideFavCard(e.clientX, e.clientY)) return;
-    const { index } = dropIndexAt(e.clientX, e.clientY);
-    if (src.kind === 'fav') {
-      const to = index > src.index ? index - 1 : index;
-      if (to !== src.index) await invoke('reorder_favorites', { from: src.index, to });
-    } else {
-      await invoke('add_favorites', { paths: [src.item.path], index });
-    }
-  };
-  tile.addEventListener('pointerup', (e) => end(e, false));
-  tile.addEventListener('pointercancel', (e) => end(e, true));
-}
-
-// 从资源管理器拖入文件 / 文件夹
-currentWebview.onDragDropEvent((event) => {
-  const { type, paths, position } = event.payload;
-  const dpr = window.devicePixelRatio || 1;
-  const x = position ? position.x / dpr : 0, y = position ? position.y / dpr : 0;
-  if (type === 'enter' || type === 'over') {
-    favCard.classList.add('drag-over');
-    showDropHint(x, y, true);
-    favCard.classList.add('drag-over'); // 拖入窗口任意位置都可收藏
-  } else if (type === 'drop') {
-    favCard.classList.remove('drag-over');
-    clearMarkers();
-    if (paths && paths.length) {
-      const index = insideFavCard(x, y) ? dropIndexAt(x, y).index : null;
-      invoke('add_favorites', { paths, index });
-    }
-  } else {
-    favCard.classList.remove('drag-over');
-    clearMarkers();
-  }
-});
-
-// ---------------------------------------------------------------------------
-// 初始化
-// ---------------------------------------------------------------------------
 const EYE_ON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.4 18.4 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a2.8 2.8 0 1 1-3.96-3.96"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
 
@@ -502,7 +368,7 @@ async function loadSettings() {
     pBtn.innerHTML = settings.privacyMode ? EYE_OFF : EYE_ON;
     pBtn.title = settings.privacyMode ? '退出隐私模式 (Ctrl+H)' : '隐私模式 (Ctrl+H)';
   }
-  if (settings.privacyMode) hideTip();
+  applySettings();
   refreshNames();
 }
 const togglePrivacy = () => setSetting('privacyMode', !settings.privacyMode);
@@ -511,13 +377,13 @@ for (const b of document.querySelectorAll('.privacy-off')) {
   b.addEventListener('click', () => setSetting('privacyMode', false));
 }
 document.addEventListener('keydown', (e) => {
-  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h') {
+  if (!e.target.matches('input,textarea,select') && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'h') {
     e.preventDefault();
     togglePrivacy();
   }
 });
 for (const body of document.querySelectorAll('.card-body')) {
-  body.addEventListener('scroll', hideTip, { passive: true });
+  body.addEventListener('scroll', () => hideTip(), { passive: true });
 }
 let resizeRaf = 0;
 new ResizeObserver(() => {
@@ -525,7 +391,7 @@ new ResizeObserver(() => {
   resizeRaf = requestAnimationFrame(refreshNames);
 }).observe(recentList);
 
-$('#btn-refresh').addEventListener('click', loadRecent);
+$('#btn-refresh').addEventListener('click', () => refreshAll());
 $('#btn-add').addEventListener('click', (e) => {
   const r = e.currentTarget.getBoundingClientRect();
   const pick = async (directory) => {
@@ -544,14 +410,6 @@ $('#btn-menu').addEventListener('click', (e) => {
   const r = e.currentTarget.getBoundingClientRect();
   loadSettings().then(() => showAppMenu(r.right - 190, r.bottom + 4));
 });
-
-listen('recent-changed', loadRecent);
-listen('favorites-changed', loadFavorites);
-listen('settings-changed', loadSettings);
-
-loadSettings();
-loadRecent();
-loadFavorites();
 
 // ---------------------------------------------------------------------------
 // 检查更新：读 GitHub 最新 Release，有新版本就用浏览器下载对应的安装包 / 便携版

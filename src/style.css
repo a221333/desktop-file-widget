@@ -277,3 +277,60 @@ body.privacy-mode .privacy-mask {
   display: flex;
 }
 
+
+/* Compact controls and virtualized rows */
+.widget { gap:10px }
+.card-header { padding:10px 14px 6px }
+.card-header h2 { white-space:nowrap; font-size:14px }
+.bar { display:flex; gap:4px; align-items:center; padding:5px 12px; font-size:12px }
+.bar button, .bar input, .bar select, #roots button, .tip button {
+  font:inherit; color:inherit; padding:4px 7px; border:0; border-radius:7px;
+  background:rgba(255,255,255,.58); min-width:0;
+}
+.bar button, .tip button, #roots button { cursor:pointer; white-space:nowrap }
+.bar button:hover, .bar button.active, .tip button { color:white; background:#276bd2 }
+.bar button:disabled { opacity:.4 }
+.bar input,.bar strong,#total { flex:1; min-width:0 }
+.bar strong,#total { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+#sources button { flex:1; background:transparent; color:var(--sub) }
+#sources button.active { background:#ffffffc9; color:#1758ac; font-weight:700 }
+#basket .card-body { display:none }
+#basket.expanded { flex:1 1 0 }
+#basket.expanded .card-body { display:block }
+#basket.target,.tile.target { background:#cee6ff; outline:2px solid #2f7cf6 }
+#basket-toggle { font-weight:700 }
+.grid { grid-auto-rows:68px; overflow-anchor:none }
+.grid .tile { padding:6px 10px }
+.tile.selected { background:#e1f0ffcf; outline:2px solid #2f7cf6 }
+.tile mark { background:#ffe6a0; color:#763d05; border-radius:3px }
+.tile .remove { position:absolute; top:1px; right:3px; border:none; border-radius:6px; cursor:pointer }
+.menu { max-height:calc(100vh - 12px); overflow:auto }
+#selection { position:fixed; z-index:49; left:50%; transform:translateX(-50%); bottom:52px; white-space:nowrap; background:#eef5ff; border-radius:12px; box-shadow:0 3px 17px #16345842 }
+#selection.dragging { display:none }
+.marquee { pointer-events:none; position:fixed; background:#2f7cf628; border:1px solid #2f7cf6; z-index:55 }
+.tip { pointer-events:auto; max-width:min(380px,95vw) }
+.tip img { max-height:100px; max-width:100%; display:block; margin:5px auto }
+.tip button { margin:6px 5px 0 0 }
+.panel { display:flex; flex-direction:column; gap:8px; position:fixed; inset:8px; z-index:101; padding:10px; border-radius:16px; background:#f1f6ff; font-size:13px; box-shadow:0 4px 22px #17264c36 }
+.panel .bar { padding:3px 0; justify-content:center }
+#content { overflow:auto; flex:1; white-space:pre-wrap; overflow-wrap:anywhere; background:white; border-radius:9px; padding:8px; user-select:text }
+#content img { display:block; margin:auto }
+#options { overflow:auto; padding:18px; gap:15px }
+#roots>div { margin-bottom:12px; overflow-wrap:anywhere }
+#roots button { margin-left:10px }
+#errors { color:#ad302e }
+.toast { z-index:180 }
+body.privacy-mode :is(#basket,#filters,#selection,#preview,#options,.tip,.ghost,.toast) { display:none!important }
+@media(max-width:410px) {
+  .actions { gap:3px }
+  .actions .btn { padding:5px 7px; font-size:12px }
+  .bar { padding:4px 7px; gap:3px }
+  .bar button { padding:4px 5px }
+}
+@media(max-height:560px) {
+  .hint { display:none }
+  .widget { gap:5px; padding:6px }
+  .card-header { padding:6px 10px 3px }
+  .widget:has(#basket.expanded) #fav-card { display:none }
+}
+.toast:not(:has(button)) { pointer-events:none; bottom:54px }

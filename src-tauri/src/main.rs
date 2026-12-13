@@ -3,6 +3,12 @@
 
 #[cfg(windows)]
 mod win;
+#[cfg(windows)]
+mod native;
+mod files;
+mod library;
+mod operations;
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -47,6 +53,11 @@ struct Tracked {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default, rename_all = "camelCase")]
 struct Config {
+    basket: Vec<String>,
+    roots: Vec<library::Root>,
+    hotkey: String,
+    auto_hide: bool,
+    tips: bool,
     favorites: Vec<Favorite>,
     pinned: Vec<String>,
     hidden: Vec<String>,
@@ -67,6 +78,11 @@ struct Config {
 impl Default for Config {
     fn default() -> Self {
         Config {
+            basket: vec![],
+            roots: vec![],
+            hotkey: "Alt+Q".into(),
+            auto_hide: false,
+            tips: true,
             favorites: vec![],
             pinned: vec![],
             hidden: vec![],
@@ -89,10 +105,11 @@ impl Default for Config {
 struct AppState {
     cfg: Mutex<Config>,
     cfg_path: PathBuf,
+    saving: Mutex<()>,
     dirty: AtomicBool,
     lnk_cache: Mutex<HashMap<PathBuf, (SystemTime, Option<String>)>>,
-    app_names: Mutex<HashMap<String, String>>,
-    icons: Mutex<HashMap<String, Option<String>>>,
+    app_names: Mutex<lru::LruCache<String, String>>,
+    icons: Mutex<lru::LruCache<String, Option<String>>>,
 }
 
 type St<'a> = State<'a, Arc<AppState>>;
@@ -105,6 +122,7 @@ impl AppState {
         self.dirty.store(true, Ordering::SeqCst);
     }
     fn save_now(&self) {
+        let _guard=self.saving.lock().unwrap();
         if !self.dirty.swap(false, Ordering::SeqCst) {
             return;
         }
@@ -113,8 +131,8 @@ impl AppState {
             let _ = fs::create_dir_all(dir);
         }
         let tmp = self.cfg_path.with_extension("json.tmp");
-        if fs::write(&tmp, json).is_ok() {
-            let _ = fs::rename(&tmp, &self.cfg_path);
+        if fs::write(&tmp, json).and_then(|_| fs::rename(&tmp, &self.cfg_path)).is_err() {
+            self.mark_dirty();
         }
     }
 }
@@ -210,7 +228,7 @@ fn app_name(state: &AppState, ext: &str) -> String {
     }
     let _ = prog_id_to_name; // 非 Windows 平台避免未使用警告
     let name = name.unwrap_or_else(|| type_label(ext));
-    state.app_names.lock().unwrap().insert(ext.to_string(), name.clone());
+    state.app_names.lock().unwrap().put(ext.to_string(), name.clone());
     name
 }
 
@@ -323,6 +341,13 @@ fn build_recent(state: &AppState) -> Vec<Item> {
         )
     };
     let pinned_set: HashSet<String> = pinned.iter().map(|p| norm(p)).collect();
+    let mut pinned_times = HashMap::new();
+    for r in &raw {
+        let key = norm(&r.path);
+        if pinned_set.contains(&key) {
+            pinned_times.entry(key).or_insert(r.time);
+        }
+    }
     let mut seen = HashSet::new();
     let mut list: Vec<(String, SystemTime, bool)> = vec![];
     for r in raw {
@@ -336,14 +361,14 @@ fn build_recent(state: &AppState) -> Vec<Item> {
         }
         seen.insert(key);
         list.push((r.path, r.time, meta.is_dir()));
-        if list.len() >= max {
+        if list.len() >= max.min(500) {
             break;
         }
     }
     let mut items = vec![];
     for p in &pinned {
         let Ok(meta) = fs::metadata(p) else { continue };
-        let t = meta.modified().unwrap_or(UNIX_EPOCH);
+        let t = pinned_times.get(&norm(p)).copied().unwrap_or(UNIX_EPOCH);
         items.push((p.clone(), t, meta.is_dir(), true));
     }
     items.extend(list.into_iter().map(|(p, t, d)| (p, t, d, false)));
@@ -381,6 +406,11 @@ struct Settings {
     include_folders: bool,
     single_column: bool,
     privacy_mode: bool,
+    roots: Vec<library::Root>,
+    hotkey: String,
+    registered: bool,
+    auto_hide: bool,
+    tips: bool,
     hidden_count: usize,
     oc_build: bool,
     use_one_commander: bool,
@@ -408,6 +438,11 @@ fn get_settings(app: AppHandle, state: St) -> Settings {
         include_folders: c.include_folders,
         single_column: c.single_column,
         privacy_mode: c.privacy_mode,
+        roots: c.roots.clone(),
+        registered: app.global_shortcut().is_registered(c.hotkey.as_str()),
+        hotkey: c.hotkey.clone(),
+        auto_hide: c.auto_hide,
+        tips: c.tips,
         hidden_count: c.hidden.len(),
         oc_build: IS_OC_BUILD,
         use_one_commander: c.use_one_commander,
@@ -432,6 +467,8 @@ fn set_setting(app: AppHandle, state: St, key: String, value: Value) -> Result<(
     {
         let mut c = state.cfg();
         match key.as_str() {
+            "autoHide" => c.auto_hide=value.as_bool().unwrap_or(false),
+            "tips" => c.tips=value.as_bool().unwrap_or(true),
             "opacity" => c.opacity = value.as_str().unwrap_or("medium").to_string(),
             "alwaysOnTop" => {
                 c.always_on_top = value.as_bool().unwrap_or(false);
@@ -468,26 +505,29 @@ async fn get_recent(state: St<'_>) -> Result<Vec<Item>, String> {
 }
 
 #[tauri::command]
-fn get_favorites(state: St) -> Vec<Item> {
-    state
-        .cfg()
-        .favorites
-        .iter()
-        .map(|f| {
-            let meta = fs::metadata(&f.path).ok();
-            let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
-            Item {
-                path: f.path.clone(),
-                name: f.name.clone().unwrap_or_else(|| base_name(&f.path)),
-                ext: if is_dir { String::new() } else { ext_of(&f.path) },
-                is_dir,
-                time: 0.0,
-                app: String::new(),
-                pinned: false,
-                missing: meta.is_none(),
-            }
-        })
-        .collect()
+async fn get_favorites(state: St<'_>) -> Result<Vec<Item>, String> {
+    let favorites = state.cfg().favorites.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        favorites
+            .iter()
+            .map(|f| {
+                let meta = fs::metadata(&f.path).ok();
+                let is_dir = meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
+                Item {
+                    path: f.path.clone(),
+                    name: f.name.clone().unwrap_or_else(|| base_name(&f.path)),
+                    ext: if is_dir { String::new() } else { ext_of(&f.path) },
+                    is_dir,
+                    time: meta.as_ref().and_then(|m| m.modified().ok()).map(ms).unwrap_or(0.),
+                    app: String::new(),
+                    pinned: false,
+                    missing: meta.is_none(),
+                }
+            })
+            .collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -502,15 +542,19 @@ async fn get_icon(state: St<'_>, path: String, is_dir: bool) -> Result<Option<St
     let url = tauri::async_runtime::spawn_blocking(move || icon_data_url(&path, is_dir))
         .await
         .map_err(|e| e.to_string())?;
-    s.icons.lock().unwrap().insert(key, url.clone());
+    s.icons.lock().unwrap().put(key, url.clone());
     Ok(url)
 }
 
 #[cfg(windows)]
 fn icon_data_url(path: &str, is_dir: bool) -> Option<String> {
-    use base64::Engine;
     let exists = Path::new(path).exists();
     let (w, h, rgba) = win::file_icon_rgba(path, is_dir, exists)?;
+    png_url(w,h,rgba)
+}
+#[cfg(windows)]
+fn png_url(w:u32,h:u32,rgba:Vec<u8>)->Option<String>{
+    use base64::Engine;
     let mut png_bytes = Vec::new();
     {
         let mut enc = png::Encoder::new(&mut png_bytes, w, h);
@@ -694,10 +738,25 @@ fn restore_hidden(app: AppHandle, state: St) {
 }
 
 // ---- 窗口 ----
+fn set_hidden(w: &WebviewWindow, hidden: bool) {
+    if hidden {
+        let _ = w.emit("widget-hidden", ());
+        let _ = w.hide();
+        if let Some(s) = w.try_state::<Arc<AppState>>() {
+            s.icons.lock().unwrap().clear();
+        }
+    } else {
+        let _ = w.show();
+        let _ = w.emit("widget-shown", ());
+    }
+    #[cfg(windows)]
+    native::memory_mode(w, hidden);
+}
+
 #[tauri::command]
 fn hide_window(app: AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
-        let _ = w.hide();
+        set_hidden(&w, true);
     }
 }
 
@@ -705,7 +764,7 @@ fn hide_window(app: AppHandle) {
 fn reset_position(app: AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         place_default(&w);
-        let _ = w.show();
+        set_hidden(&w, false);
     }
 }
 
@@ -746,9 +805,9 @@ fn bounds_visible(w: &WebviewWindow, b: &Bounds) -> bool {
 fn toggle_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         if w.is_visible().unwrap_or(false) {
-            let _ = w.hide();
+            set_hidden(&w, true);
         } else {
-            let _ = w.show();
+            set_hidden(&w, false);
             let _ = w.set_focus();
         }
     }
@@ -761,10 +820,11 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
+                set_hidden(&w, false);
                 let _ = w.set_focus();
             }
         }))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
@@ -780,12 +840,16 @@ fn main() {
             let state = Arc::new(AppState {
                 cfg: Mutex::new(cfg),
                 cfg_path,
+                saving: Mutex::new(()),
                 dirty: AtomicBool::new(false),
                 lnk_cache: Mutex::new(HashMap::new()),
-                app_names: Mutex::new(HashMap::new()),
-                icons: Mutex::new(HashMap::new()),
+                app_names: Mutex::new(lru::LruCache::new(256.try_into().unwrap())),
+                icons: Mutex::new(lru::LruCache::new(256.try_into().unwrap())),
             });
             app.manage(state.clone());
+            let key = state.cfg().hotkey.clone();
+            if !key.is_empty() { let _ = library::register(app.handle(), &key); }
+            library::start(app.handle().clone(), state.clone());
 
             // 窗口位置 / 置顶
             let w = app.get_webview_window("main").expect("main window");
@@ -801,7 +865,7 @@ fn main() {
                 None => place_default(&w),
             }
             let _ = w.set_always_on_top(top);
-            let _ = w.show();
+            set_hidden(&w, false);
 
             {
                 let st = state.clone();
@@ -822,7 +886,7 @@ fn main() {
                     WindowEvent::CloseRequested { api, .. } => {
                         api.prevent_close();
                         if let Some(win) = handle.get_webview_window("main") {
-                            let _ = win.hide();
+                            set_hidden(&win, true);
                         }
                     }
                     _ => {}
@@ -856,7 +920,7 @@ fn main() {
                     "reset" => {
                         if let Some(w) = app.get_webview_window("main") {
                             place_default(&w);
-                            let _ = w.show();
+                            set_hidden(&w, false);
                         }
                     }
                     "quit" => {
@@ -895,27 +959,54 @@ fn main() {
                 });
             }
 
-            // 后台：监测系统“最近”目录变化（每 3 秒检查一次），每分钟强制刷新
-            {
-                let handle = app.handle().clone();
-                std::thread::spawn(move || {
-                    let mut last = recent_signature();
-                    let mut ticks = 0u32;
-                    loop {
-                        std::thread::sleep(Duration::from_secs(3));
-                        ticks += 1;
-                        let sig = recent_signature();
-                        if sig != last || ticks >= 20 {
-                            last = sig;
-                            ticks = 0;
-                            emit(&handle, "recent-changed");
-                        }
+            // Bounded change notifications plus a fallback check if the watcher fails.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                use notify::Watcher;
+                let (tx, rx) = std::sync::mpsc::sync_channel(1);
+                let sender = tx.clone();
+                let mut watcher = notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                    if !matches!(event,Ok(e) if e.kind.is_access()) {
+                        let _ = sender.try_send(());
                     }
-                });
-            }
+                })
+                .ok();
+                #[cfg(windows)]
+                let watching = recent_dir()
+                    .zip(watcher.as_mut())
+                    .is_some_and(|(p, w)| w.watch(&p, notify::RecursiveMode::NonRecursive).is_ok());
+                #[cfg(not(windows))]
+                let watching = false;
+                let mut last = recent_signature();
+                loop {
+                    let changed = rx
+                        .recv_timeout(Duration::from_secs(if watching { 60 } else { 5 }))
+                        .is_ok();
+                    if changed {
+                        std::thread::sleep(Duration::from_millis(300));
+                        let _ = rx.try_recv();
+                    }
+                    let sig = recent_signature();
+                    if changed || watching || sig != last {
+                        emit(&handle, "recent-changed");
+                    }
+                    last = sig;
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            library::catalog,
+            library::basket,
+            library::set_roots,
+            library::search_files,
+            library::shortcut,
+            operations::transfer,
+            operations::clipboard_files,
+            operations::copy_to_folder,
+            operations::create_zip,
+            operations::details,
+            operations::office_preview,
             get_settings,
             open_url,
             set_setting,

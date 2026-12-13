@@ -24,16 +24,22 @@ use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-fn com_init() {
+struct Apartment(bool);
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        if self.0 { unsafe { windows::Win32::System::Com::CoUninitialize() } }
+    }
+}
+fn com_init() -> Apartment {
     // 已在其它模式下初始化时会返回错误，忽略即可（COM 依然可用）
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        Apartment(CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok())
     }
 }
 
 /// 解析 .lnk 快捷方式的目标路径（支持中文等 Unicode 路径）
 pub fn resolve_lnk(lnk: &Path) -> Option<String> {
-    com_init();
+    let _apartment = com_init();
     unsafe {
         let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
         let pf: IPersistFile = link.cast().ok()?;
@@ -50,7 +56,7 @@ pub fn resolve_lnk(lnk: &Path) -> Option<String> {
 
 /// 获取系统图标（32x32），返回 RGBA 像素
 pub fn file_icon_rgba(path: &str, is_dir: bool, exists: bool) -> Option<(u32, u32, Vec<u8>)> {
-    com_init();
+    let _apartment = com_init();
     unsafe {
         let mut info = SHFILEINFOW::default();
         let mut flags = SHGFI_ICON | SHGFI_LARGEICON;

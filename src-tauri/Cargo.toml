@@ -1,6 +1,6 @@
 [package]
 name = "desktop-file-widget"
-version = "1.5.0"
+version = "2.0.0"
 description = "桌面文件小组件：最近打开的文件 + 常用文件与文件夹"
 authors = ["a221333"]
 edition = "2021"
@@ -18,11 +18,23 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 png = "0.17"
+tauri-plugin-global-shortcut = "2"
+notify = "8"
+pinyin = { version = "0.10", default-features = false, features = ["plain"] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tempfile = "3"
+lru = "0.16"
+walkdir = "2"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"
-windows = { version = "0.61", features = [
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
   "Win32_Foundation",
+  "Win32_System_Ole", "Win32_System_DataExchange", "Win32_System_Memory",
+  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell_PropertiesSystem",
+  "Win32_System_WinRT", "Data_Pdf", "Storage_Streams", "Foundation",
+  "Win32_Graphics_Imaging", "Win32_System_Com_StructuredStorage",
   "Win32_System_Com",
   "Win32_UI_Shell",
   "Win32_UI_Shell_Common",
